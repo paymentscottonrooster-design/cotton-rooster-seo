@@ -4,7 +4,8 @@ import './globals.css';
 import { SITE_URL } from '@/lib/supabase';
 import { AppGateCta } from '@/components/AppGateCta';
 
-const iosAppId = process.env.NEXT_PUBLIC_IOS_APP_ID;
+const rawIosAppId = (process.env.NEXT_PUBLIC_IOS_APP_ID || '').trim();
+const iosAppId = /^\d+$/.test(rawIosAppId) ? rawIosAppId : '6836520338';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -19,7 +20,9 @@ export const metadata: Metadata = {
     siteName: 'Cotton Rooster',
     url: SITE_URL
   },
-  ...(iosAppId ? { appleWebApp: { capable: true }, other: { 'apple-itunes-app': `app-id=${iosAppId}` } } : {})
+  other: {
+    'apple-itunes-app': `app-id=${iosAppId}`
+  }
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
