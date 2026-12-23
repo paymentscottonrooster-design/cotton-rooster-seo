@@ -1,10 +1,14 @@
 import Link from 'next/link';
 import {
+  buildPostSeoCopy,
   fetchAllApprovedTracks,
   fetchPublicClassifieds,
   fetchPublicPosts,
+  fetchPublicVideoPosts,
   pickArr,
   pickStr,
+  resolvePostThumbnailUrl,
+  resolvePostVideoUrl,
   slugifyTrack
 } from '@/lib/supabase';
 import { AppGateCta } from '@/components/AppGateCta';
@@ -12,11 +16,17 @@ import { AppGateCta } from '@/components/AppGateCta';
 export const revalidate = 300;
 
 export default async function HomePage() {
-  const [tracks, posts, listings] = await Promise.all([
+  const [tracks, videoPosts, recentPosts, listings] = await Promise.all([
     fetchAllApprovedTracks(),
+    fetchPublicVideoPosts(12),
     fetchPublicPosts(12),
     fetchPublicClassifieds(12)
   ]);
+
+  const videoIds = new Set(videoPosts.map((v) => String(v.id)));
+  const photoPosts = recentPosts
+    .filter((p) => !videoIds.has(String(p.id)) && !resolvePostVideoUrl(p))
+    .slice(0, 6);
 
   return (
     <div>
@@ -66,24 +76,92 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {posts.length > 0 ? (
+      {videoPosts.length > 0 ? (
         <section style={{ marginBottom: 40 }}>
-          <h2 style={{ fontSize: 21, color: '#fff', marginBottom: 14 }}>
-            Latest Racer Videos &amp; Trackside Photos
-          </h2>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+              marginBottom: 14
+            }}
+          >
+            <h2 style={{ fontSize: 21, color: '#fff', margin: 0 }}>
+              Latest Racer Videos
+            </h2>
+            <Link
+              href="/videos"
+              style={{ fontSize: 14, color: '#60a5fa', fontWeight: 600 }}
+            >
+              Watch All Racer Videos →
+            </Link>
+          </div>
           <div className="grid">
-            {posts.map((p) => {
-              const caption = pickStr(p, ['content', 'caption', 'body', 'title'], 'Cotton Rooster Highlight');
-              const media =
-                pickStr(p, ['thumbnail_url', 'image_url', 'photo_url', 'media_url']) ||
-                pickArr(p, ['image_urls', 'media_urls'])[0];
-              const video = pickStr(p, ['video_url']);
+            {videoPosts.map((p) => {
+              const seo = buildPostSeoCopy(p);
+              const thumb = resolvePostThumbnailUrl(p);
               return (
                 <Link key={p.id} href={`/post/${p.id}`} className="card">
-                  {media ? (
+                  {thumb ? (
+                    <div style={{ position: 'relative', marginBottom: 10 }}>
+                      <img
+                        src={thumb}
+                        alt={seo.heading.slice(0, 80)}
+                        loading="lazy"
+                        style={{
+                          width: '100%',
+                          height: 175,
+                          objectFit: 'cover',
+                          borderRadius: 10,
+                          display: 'block',
+                          background: '#0f172a'
+                        }}
+                      />
+                      <span
+                        className="pill"
+                        style={{
+                          position: 'absolute',
+                          bottom: 8,
+                          left: 8,
+                          background: 'rgba(15, 23, 42, 0.88)'
+                        }}
+                      >
+                        ▶ Watch Clip
+                      </span>
+                    </div>
+                  ) : null}
+                  <h3 style={{ margin: '0 0 6px', color: '#fff', fontSize: 15, lineHeight: 1.4 }}>
+                    {seo.heading.length > 90 ? `${seo.heading.slice(0, 87)}...` : seo.heading}
+                  </h3>
+                  <div style={{ color: '#94a3b8', fontSize: 12 }}>
+                    {seo.authorName}
+                    {seo.trackOrLocation ? ` • ${seo.trackOrLocation}` : ''} • {seo.dateLabel}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {photoPosts.length > 0 ? (
+        <section style={{ marginBottom: 40 }}>
+          <h2 style={{ fontSize: 21, color: '#fff', marginBottom: 14 }}>
+            Trackside Photos &amp; Pit Updates
+          </h2>
+          <div className="grid">
+            {photoPosts.map((p) => {
+              const seo = buildPostSeoCopy(p);
+              const thumb = resolvePostThumbnailUrl(p);
+              return (
+                <Link key={p.id} href={`/post/${p.id}`} className="card">
+                  {thumb ? (
                     <img
-                      src={media}
-                      alt={caption.slice(0, 80)}
+                      src={thumb}
+                      alt={seo.heading.slice(0, 80)}
+                      loading="lazy"
                       style={{
                         width: '100%',
                         height: 170,
@@ -93,10 +171,13 @@ export default async function HomePage() {
                       }}
                     />
                   ) : null}
-                  {video ? <span className="pill">▶ Video Clip</span> : null}
-                  <p style={{ color: '#e2e8f0', fontSize: 14, marginTop: 8 }}>
-                    {caption.length > 120 ? `${caption.slice(0, 120)}...` : caption}
+                  <p style={{ color: '#e2e8f0', fontSize: 14, margin: '0 0 6px' }}>
+                    {seo.heading.length > 120 ? `${seo.heading.slice(0, 117)}...` : seo.heading}
                   </p>
+                  <div style={{ color: '#94a3b8', fontSize: 12 }}>
+                    {seo.authorName}
+                    {seo.trackOrLocation ? ` • ${seo.trackOrLocation}` : ''}
+                  </div>
                 </Link>
               );
             })}
@@ -117,30 +198,37 @@ export default async function HomePage() {
                 pickStr(item, ['image_url', 'photo_url', 'cover_url']) ||
                 pickArr(item, ['image_urls', 'photos'])[0];
               return (
-                <Link key={item.id} href={`/classifieds/${item.id}`} className="card">
-                  {img ? (
-                    <img
-                      src={img}
-                      alt={title}
-                      style={{
-                        width: '100%',
-                        height: 165,
-                        objectFit: 'cover',
-                        borderRadius: 10,
-                        marginBottom: 10
-                      }}
-                    />
-                  ) : null}
-                  <h3 style={{ margin: '0 0 6px', color: '#fff', fontSize: 17 }}>{title}</h3>
+                <div key={item.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <Link href={`/classifieds/${item.id}`} style={{ display: 'block', marginBottom: 10 }}>
+                    {img ? (
+                      <img
+                        src={img}
+                        alt={title}
+                        loading="lazy"
+                        style={{
+                          width: '100%',
+                          height: 165,
+                          objectFit: 'cover',
+                          borderRadius: 10,
+                          marginBottom: 10
+                        }}
+                      />
+                    ) : null}
+                    <h3 style={{ margin: 0, color: '#fff', fontSize: 17 }}>{title}</h3>
+                  </Link>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     {price ? (
-                      <span style={{ color: '#4ade80', fontWeight: 700 }}>${price}</span>
+                      <Link href={`/classifieds/${item.id}`} style={{ color: '#4ade80', fontWeight: 700 }}>
+                        ${price}
+                      </Link>
                     ) : (
-                      <span style={{ color: '#94a3b8', fontSize: 13 }}>Contact Seller</span>
+                      <Link href={`/classifieds/${item.id}`} style={{ color: '#94a3b8', fontSize: 13 }}>
+                        Contact Seller
+                      </Link>
                     )}
                     <AppGateCta compact deepPath={`/classifieds/${item.id}`} label="Message in App" />
                   </div>
-                </Link>
+                </div>
               );
             })}
           </div>

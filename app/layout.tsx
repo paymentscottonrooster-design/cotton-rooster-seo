@@ -34,9 +34,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="brand">
               Cotton <span>Rooster</span>
             </Link>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
               <Link href="/" style={{ fontSize: 14, color: '#cbd5e1' }}>
                 Tracks &amp; Schedules
+              </Link>
+              <Link href="/videos" style={{ fontSize: 14, color: '#cbd5e1' }}>
+                Racer Videos
               </Link>
               <AppGateCta compact label="Get the App" />
             </div>

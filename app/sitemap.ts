@@ -4,14 +4,17 @@ import {
   fetchAllApprovedTracks,
   fetchPublicClassifieds,
   fetchPublicPosts,
+  fetchPublicVideoPosts,
+  safeDate,
   slugifyTrack
 } from '@/lib/supabase';
 
 export const revalidate = 900;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [tracks, posts, listings] = await Promise.all([
+  const [tracks, videoPosts, recentPosts, listings] = await Promise.all([
     fetchAllApprovedTracks(),
+    fetchPublicVideoPosts(300),
     fetchPublicPosts(200),
     fetchPublicClassifieds(200)
   ]);
@@ -22,31 +25,41 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 1.0
+    },
+    {
+      url: `${SITE_URL}/videos`,
+      lastModified: new Date(),
+      changeFrequency: 'hourly',
+      priority: 0.9
     }
   ];
 
   for (const t of tracks) {
     entries.push({
       url: `${SITE_URL}/tracks/${slugifyTrack(t.name, t.id)}`,
-      lastModified: t.updated_at ? new Date(t.updated_at) : new Date(),
+      lastModified: safeDate(t.updated_at || t.created_at),
       changeFrequency: 'daily',
       priority: 0.9
     });
   }
 
-  for (const p of posts) {
+  const seenPostIds = new Set<string>();
+  for (const p of [...videoPosts, ...recentPosts]) {
+    const id = String(p.id || '');
+    if (!id || seenPostIds.has(id)) continue;
+    seenPostIds.add(id);
     entries.push({
-      url: `${SITE_URL}/post/${p.id}`,
-      lastModified: p.created_at ? new Date(p.created_at) : new Date(),
+      url: `${SITE_URL}/post/${id}`,
+      lastModified: safeDate(p.updated_at || p.created_at),
       changeFrequency: 'weekly',
-      priority: 0.7
+      priority: 0.8
     });
   }
 
   for (const item of listings) {
     entries.push({
       url: `${SITE_URL}/classifieds/${item.id}`,
-      lastModified: item.created_at ? new Date(item.created_at) : new Date(),
+      lastModified: safeDate(item.updated_at || item.created_at),
       changeFrequency: 'daily',
       priority: 0.8
     });

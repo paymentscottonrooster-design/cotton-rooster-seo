@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useState } from 'react';
 
 interface Props {
   deepPath?: string;
@@ -16,7 +16,7 @@ export function AppGateCta({
   label = 'Open in Cotton Rooster App',
   compact = false
 }: Props) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const [showAndroidModal, setShowAndroidModal] = useState(false);
 
   const rawIosUrl = (process.env.NEXT_PUBLIC_IOS_STORE_URL || '').trim();
   const iosUrl = rawIosUrl.includes('/id') ? rawIosUrl : DEFAULT_IOS_STORE_URL;
@@ -26,6 +26,7 @@ export function AppGateCta({
 
   const handleOpen = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
+    e.stopPropagation();
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
     const isAndroid = /Android/i.test(ua);
 
@@ -34,62 +35,73 @@ export function AppGateCta({
         window.location.href = androidUrl;
         return;
       }
-      if (dialogRef.current && typeof dialogRef.current.showModal === 'function') {
-        dialogRef.current.showModal();
-      } else if (typeof window !== 'undefined') {
-        window.alert('Cotton Rooster is available now on iPhone — Android is coming soon!');
-      }
+      setShowAndroidModal(true);
       return;
     }
 
     window.location.href = iosUrl;
   };
 
-  const androidDialog = (
-    <dialog
-      ref={dialogRef}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) {
-          dialogRef.current.close();
-        }
-      }}
+  const androidModal = showAndroidModal ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={() => setShowAndroidModal(false)}
       style={{
-        background: '#0f172a',
-        color: '#f8fafc',
-        border: '1px solid #334155',
-        borderRadius: 14,
-        padding: 20,
-        maxWidth: 340,
-        width: 'calc(100% - 32px)',
-        margin: 'auto',
-        boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6)'
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(2, 6, 23, 0.75)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+        zIndex: 100
       }}
     >
-      <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>
-        Android App Coming Soon
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          background: '#0f172a',
+          color: '#f8fafc',
+          border: '1px solid #334155',
+          borderRadius: 14,
+          padding: 20,
+          maxWidth: 340,
+          width: '100%',
+          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6)'
+        }}
+      >
+        <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>
+          Android App Coming Soon
+        </div>
+        <p style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.45, margin: '0 0 16px' }}>
+          Cotton Rooster is live now on iPhone. Our Android release for Google Play is on the way.
+        </p>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', alignItems: 'center' }}>
+          <a
+            href={iosUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              fontSize: 13,
+              color: '#94a3b8',
+              textDecoration: 'underline',
+              marginRight: 'auto'
+            }}
+          >
+            View iOS App
+          </a>
+          <button
+            type="button"
+            onClick={() => setShowAndroidModal(false)}
+            className="btn-primary"
+          >
+            Got it
+          </button>
+        </div>
       </div>
-      <p style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.45, margin: '0 0 16px' }}>
-        Cotton Rooster is live now on iPhone. Our Android release for Google Play is on the way.
-      </p>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', alignItems: 'center' }}>
-        <a
-          href={iosUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ fontSize: 13, color: '#94a3b8', textDecoration: 'underline', marginRight: 'auto' }}
-        >
-          View iOS App
-        </a>
-        <button
-          type="button"
-          onClick={() => dialogRef.current?.close()}
-          className="btn-primary"
-        >
-          Got it
-        </button>
-      </div>
-    </dialog>
-  );
+    </div>
+  ) : null;
 
   if (compact) {
     return (
@@ -102,7 +114,7 @@ export function AppGateCta({
         >
           {label}
         </button>
-        {androidDialog}
+        {androidModal}
       </>
     );
   }
@@ -127,7 +139,7 @@ export function AppGateCta({
           </button>
         </div>
       </div>
-      {androidDialog}
+      {androidModal}
     </>
   );
 }
