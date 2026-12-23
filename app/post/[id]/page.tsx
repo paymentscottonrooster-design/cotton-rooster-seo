@@ -94,7 +94,7 @@ export default async function PostDetailPage({ params }: { params: { id: string 
         '@type': 'VideoObject',
         name: seo.metaTitle,
         description: seo.description,
-        thumbnailUrl: thumb ? [thumb] : [`${SITE_URL}/favicon.ico`],
+        thumbnailUrl: thumb ? [thumb] : [`${SITE_URL}/logo.png`],
         uploadDate,
         ...(isoDuration ? { duration: isoDuration } : {}),
         contentUrl: videoUrl,
@@ -106,7 +106,13 @@ export default async function PostDetailPage({ params }: { params: { id: string 
         publisher: {
           '@type': 'Organization',
           name: 'Cotton Rooster',
-          url: SITE_URL
+          url: SITE_URL,
+          logo: {
+            '@type': 'ImageObject',
+            url: `${SITE_URL}/logo.png`,
+            width: 512,
+            height: 512
+          }
         }
       }
     : {
